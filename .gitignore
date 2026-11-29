@@ -1,0 +1,30 @@
+# Terraform : dossiers et fichiers locaux
+.terraform/
+*.tfstate
+*.tfstate.*
+crash.log
+crash.*.log
+
+# Valeurs personnelles (ID d'abonnement, IP…)
+*.tfvars
+*.tfvars.json
+!*.tfvars.example
+
+# Plans sauvegardés (peuvent contenir des valeurs sensibles)
+*.tfplan
+
+# Fichiers de surcharge locaux
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+
+# Clés SSH (pour le J2)
+*.pem
+id_rsa*
+id_ed25519*
+
+# Système / éditeur
+.DS_Store
+.vscode/
+.idea/
