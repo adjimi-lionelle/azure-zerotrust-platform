@@ -7,7 +7,7 @@ variable "subscription_id" {
 variable "location" {
   description = "Région Azure autorisée par la policy étudiante"
   type        = string
-  default     = "francecentral"
+  default     = "spaincentral"
 }
 
 variable "prefix" {
@@ -29,4 +29,30 @@ variable "tags" {
     env     = "lab"
     owner   = "lionelle"
   }
+}
+
+# jour 2
+
+variable "admin_username" {
+  description = "Utilisateur administrateur des VM"
+  type        = string
+  default     = "azureadmin"
+}
+
+variable "ssh_public_key_path" {
+  description = "Chemin de la clé SSH publique"
+  type        = string
+  default     = "~/.ssh/azure_zt.pub"
+}
+
+variable "vm_size" {
+  description = "Taille des VM"
+  type        = string
+  default     = "Standard_B2ats_v2"
+}
+
+variable "bastion_enabled" {
+  description = "Créer Azure Bastion (facturé à l'heure : false en dehors des sessions)"
+  type        = bool
+  default     = false
 }

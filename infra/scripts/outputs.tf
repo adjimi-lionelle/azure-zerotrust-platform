@@ -25,3 +25,8 @@ output "asg_ids" {
     db      = azurerm_application_security_group.db.id
   }
 }
+
+output "vm_private_ips" {
+  description = "IP privées des VM"
+  value       = { for k, nic in azurerm_network_interface.vm : k => nic.private_ip_address }
+}
