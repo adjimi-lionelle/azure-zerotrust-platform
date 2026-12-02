@@ -1,12 +1,12 @@
 # La table des VM
 locals {
   vms = {
-    jumpbox = {
-      subnet_id  = azurerm_subnet.admin.id
-      asg_id     = azurerm_application_security_group.jumpbox.id
-      private_ip = "10.0.3.10"
-       size       = var.vm_size
-    }
+    #jumpbox = {
+    #subnet_id  = azurerm_subnet.admin.id
+    # asg_id     = azurerm_application_security_group.jumpbox.id
+    # private_ip = "10.0.3.10"
+    # size       = var.vm_size
+    #}
     db = {
       subnet_id  = azurerm_subnet.db.id
       asg_id     = azurerm_application_security_group.db.id
@@ -45,7 +45,7 @@ resource "azurerm_linux_virtual_machine" "vm" {
   name                  = "vm-${var.prefix}-${each.key}"
   location              = azurerm_resource_group.rg.location
   resource_group_name   = azurerm_resource_group.rg.name
-    size                  = each.value.size
+  size                  = each.value.size
   admin_username        = var.admin_username
   network_interface_ids = [azurerm_network_interface.vm[each.key].id]
 

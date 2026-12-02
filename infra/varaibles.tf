@@ -56,3 +56,9 @@ variable "bastion_enabled" {
   type        = bool
   default     = false
 }
+
+variable "aks_node_size" {
+  description = "Taille des nœuds AKS (min. 2 vCPU / 4 Go)"
+  type        = string
+  default     = "Standard_B2s_v2"
+}

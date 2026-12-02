@@ -30,3 +30,15 @@ output "vm_private_ips" {
   description = "IP privées des VM"
   value       = { for k, nic in azurerm_network_interface.vm : k => nic.private_ip_address }
 }
+
+output "acr_name" {
+  value = azurerm_container_registry.acr.name
+}
+
+output "acr_login_server" {
+  value = azurerm_container_registry.acr.login_server
+}
+
+output "aks_name" {
+  value = azurerm_kubernetes_cluster.aks.name
+}
