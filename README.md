@@ -116,7 +116,9 @@ VNet vnet-zt 10.0.0.0/16 — Spain Central
 | `kubectl -n ibai get deploy -o wide` | Déploiements sur l'image `:499f90c` |
 
 ![Pipeline](docs/pipeline-success.jpeg)
+
 ![Fédération OIDC](docs/oidc-federation.jpeg)
+
 ![Images ACR](docs/images-acr.jpeg)
 
 ### Identités et secrets
@@ -132,7 +134,9 @@ VNet vnet-zt 10.0.0.0/16 — Spain Central
 | Revue des accès | Aucun Owner/Contributor humain sur le groupe de ressources ([détail](docs/revue-acces.txt)) |
 
 ![Secrets du coffre](docs/secrets.png)
+
 ![Vérifier l'accès](docs/check-access-ops.png)
+
 ![Comptes locaux désactivés](docs/local-accounts-disabled.png)
 
 ## Problèmes rencontrés et résolus
