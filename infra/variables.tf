@@ -62,3 +62,14 @@ variable "aks_node_size" {
   type        = string
   default     = "Standard_B2s_v2"
 }
+variable "aks_node_count" {
+  description = "Nombre de nœuds AKS"
+  type        = number
+  default     = 2
+}
+
+variable "gateway_public_ip" {
+  description = "IP publique de la Gateway AKS"
+  type        = string
+  default     = "68.221.232.101"
+}
