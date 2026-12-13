@@ -6,7 +6,7 @@ Infrastructure Azure décrite en **Terraform** pour héberger une application **
 
 **Auteure :** Lionelle ADJIMI ADAMOU — M2 Ingénierie des Réseaux et des Systèmes, UVSQ (Paris-Saclay) · projet personnel de préparation à l'AZ-104
 
-**Technologies :** Terraform (azurerm 4.x) · Azure (VNet, NSG, ASG, VM Linux, Bastion, Network Watcher, ACR, AKS, Azure DNS, identités managées, Entra ID) · Kubernetes · Gateway API (Istio) · cert-manager / Let's Encrypt · Docker · GitHub Actions (OIDC) · MySQL
+**Technologies :** Terraform (azurerm 4.x) · Azure (VNet, NSG, ASG, VM Linux, Bastion, Network Watcher, ACR, AKS, Azure DNS, Key Vault, Private Endpoint, identités managées, Entra ID) · Kubernetes · Gateway API (Istio) · Workload Identity · Secrets Store CSI · cert-manager / Let's Encrypt · Docker · GitHub Actions (OIDC) · MySQL
 
 ## En bref
 
@@ -17,6 +17,8 @@ Infrastructure Azure décrite en **Terraform** pour héberger une application **
 - **ACR privé** : compte administrateur désactivé, images tirées par identité managée (AcrPull).
 - **HTTPS** : certificats Let's Encrypt émis et renouvelés automatiquement par cert-manager, redirection HTTP → HTTPS.
 - **CI/CD sans secret** : GitHub Actions s'authentifie par fédération OIDC ; droits limités à l'ACR et au namespace applicatif.
+- **Secrets sans mot de passe** : Key Vault (RBAC) joignable par point de terminaison privé ; le backend lit ses secrets via Workload Identity, aucun secret n'est créé à la main dans le cluster.
+- **Accès humains gouvernés** : utilisateurs dans des groupes, rôle personnalisé « VM Operator », comptes locaux AKS désactivés, revue des accès documentée.
 - **Infrastructure as Code** : tout est recréable avec `terraform apply`, state distant sécurisé (sans clé d'accès).
 
 ## Architecture
@@ -33,7 +35,8 @@ VNet vnet-zt 10.0.0.0/16 — Spain Central
 │                                      NSG : 3306 depuis snet-aks, 22 depuis Bastion → asg-db
 ├── snet-admin          10.0.3.0/24  → vm-zt-jumpbox 10.0.3.10
 │                                      NSG : 22 depuis Bastion → asg-jumpbox
-└── AzureBastionSubnet  10.0.4.0/26  → Azure Bastion (Basic, activable par session)
+├── AzureBastionSubnet  10.0.4.0/26  → Azure Bastion (Basic, activable par session)
+└── snet-pe             10.0.5.0/24  → point de terminaison privé du Key Vault (10.0.5.4)
 
   Admin ──HTTPS + Entra ID──► Azure Bastion ──SSH──► VM (aucune IP publique)
 
@@ -42,6 +45,9 @@ VNet vnet-zt 10.0.0.0/16 — Spain Central
         └── az aks command invoke ─► aks-zt, namespace ibai uniquement
                                        ▲
                      AKS tire les images par identité managée (AcrPull)
+
+  Pod ibai-backend ──OIDC (ServiceAccount)──► Entra ID ──► identité id-zt-ibai-backend
+        └── Key Vault Secrets User ──► kv-zt-cuofro via 10.0.5.4 (réseau privé)
 ```
 
 ![Topologie](docs/topologie-j1.png)
@@ -62,7 +68,8 @@ VNet vnet-zt 10.0.0.0/16 — Spain Central
 | CI/CD | Fédération OIDC GitHub → Entra ID : aucun secret stocké dans GitHub. Le *subject* inclut les ID immuables du dépôt et la branche `main` |
 | Moindre privilège du pipeline | `AcrPush` sur l'ACR ; **rôle personnalisé** limité à `az aks command invoke` (ne permet ni d'arrêter ni de supprimer le cluster) ; `AKS RBAC Writer` sur le seul namespace `ibai` |
 | State Terraform | Azure Storage, clés d'accès désactivées, auth Entra ID + RBAC, versioning, verrou `CanNotDelete` |
-| Secrets | Aucun dans les dépôts (`terraform.tfvars`, `.env.local`, clés JWT exclus) ; Secrets Kubernetes aujourd'hui, Key Vault + Workload Identity au J6 |
+| Secrets | Aucun dans les dépôts ni dans le state Terraform. Key Vault en RBAC, pare-feu (IP d'administration) + point de terminaison privé et zone DNS privée ; le pod backend y accède via **Workload Identity** (fédération OIDC du ServiceAccount) et le driver CSI, avec rotation automatique |
+| Accès humains | Rôles attribués à des **groupes** Entra ID (dev, ops, audit) ; rôle personnalisé **VM Operator** (démarrer/arrêter sans créer ni supprimer) ; **comptes locaux AKS désactivés** (accès 100 % Entra ID) |
 
 ## Vérifications
 
@@ -76,7 +83,6 @@ VNet vnet-zt 10.0.0.0/16 — Spain Central
 | Network Watcher – IP flow verify, snet-aks → MySQL | `Allow` – règle `Allow-MySQL-From-AKS` |
 | Règles de sécurité effectives sur `nic-zt-db` | NSG du sous-réseau + règles par défaut |
 
-![Connexion Bastion](docs/j2-bastion-ssh.png)
 ![Test NSG](docs/nsg-test.png)
 
 ### ACR et AKS
@@ -109,9 +115,25 @@ VNet vnet-zt 10.0.0.0/16 — Spain Central
 | Secrets du dépôt GitHub | Aucun : seulement 3 variables publiques (client, tenant, abonnement) |
 | `kubectl -n ibai get deploy -o wide` | Déploiements sur l'image `:499f90c` |
 
-![Pipeline](docs/pipeline-success.jpec)
-![Fédération OIDC](docs/oidc-federation.jpec)
+![Pipeline](docs/pipeline-success.jpeg)
+![Fédération OIDC](docs/oidc-federation.jpeg)
 ![Images ACR](docs/images-acr.jpeg)
+
+### Identités et secrets
+
+| Test | Résultat |
+|---|---|
+| `nslookup` du coffre depuis un pod AKS | `10.0.5.4` (point de terminaison privé) |
+| `nslookup` du coffre depuis l'extérieur | IP publique, filtrée par le pare-feu du coffre |
+| Pod de test avec le ServiceAccount `ibai-backend` | 5 secrets lus depuis le coffre via Workload Identity |
+| Secrets Kubernetes créés à la main | Supprimés ; l'application fonctionne avec le Secret généré depuis le coffre |
+| « Vérifier l'accès » pour Ops Ibai | Reader + VM Operator, hérités du groupe `grp-zt-ops` |
+| `az aks get-credentials --admin` | Refusé : comptes locaux désactivés |
+| Revue des accès | Aucun Owner/Contributor humain sur le groupe de ressources ([détail](docs/revue-acces.txt)) |
+
+![Secrets du coffre](docs/secrets.png)
+![Vérifier l'accès](docs/check-access-ops.png)
+![Comptes locaux désactivés](docs/local-accounts-disabled.png)
 
 ## Problèmes rencontrés et résolus
 
@@ -126,6 +148,8 @@ VNet vnet-zt 10.0.0.0/16 — Spain Central
 - **Dérive Terraform** (`upgrade_settings` ajoutés par Azure) → valeurs par défaut inscrites dans le code pour qu'il reste la source de vérité.
 - **Cohérence à terme de l'API** dans une région récente (faux 404, dérive du state) → resynchronisation du state, `-parallelism` réduit.
 - **IPv6 non routé sur certains réseaux** (Terraform et `az` bloqués) → diagnostic `ping` / `ping -4`, IPv6 désactivé le temps de la session.
+- **Coupure réseau pendant un `apply`** (`RoleAssignmentExists` à la relance) → ressource rattachée au state avec `terraform import`.
+- **Désaccord entre l'éditeur et Terraform** sur le schéma du provider → `terraform validate` fait foi (il utilise la version réellement installée).
 - **Provider figé en 3.0.0** → passage à `azurerm ~> 4.0` et adaptation aux arguments renommés.
 
 ## Structure
@@ -141,11 +165,14 @@ infra/
 ├── compute.tf       # NIC, VM (for_each), Azure Bastion (activable)
 ├── containers.tf    # ACR, AKS, rôles AcrPull et administration du cluster
 ├── dns.tf           # zone Azure DNS passresto.cm
-└── identity.tf      # identité GitHub, fédération OIDC, rôle personnalisé, RBAC namespace
+├── identity.tf      # identités GitHub et backend, fédérations OIDC, rôle personnalisé, RBAC namespace
+├── keyvault.tf      # Key Vault, point de terminaison privé, zone DNS privée
+└── users.tf         # utilisateurs, groupes, rôle personnalisé VM Operator
 k8s/
 ├── backend.yaml         # Deployment + Service + PVC (uploads)
 ├── frontend.yaml        # Deployment + Service
 ├── gateway.yaml         # Gateway HTTPS + routes + redirection HTTP → HTTPS
+├── keyvault.yaml        # ServiceAccount + SecretProviderClass (Workload Identity)
 └── cluster-issuer.yaml  # Let's Encrypt (ACME, défi HTTP-01 via Gateway API)
 ```
 
@@ -170,10 +197,10 @@ Cluster et application :
 az aks get-credentials -g rg-zt-lab -n aks-zt
 kubelogin convert-kubeconfig -l azurecli
 
-# Secrets de l'application, créés hors Git (Key Vault au J6)
+# Secrets de l'application : rangés dans Key Vault (jamais dans Git ni dans le state)
+az keyvault secret set --vault-name <coffre> -n database-url --file <fichier local>
+
 kubectl create namespace ibai
-kubectl -n ibai create secret generic ibai-backend --from-env-file=<fichier local>
-kubectl -n ibai create secret generic ibai-jwt --from-file=<dossier des clés JWT>
 
 # cert-manager avec le support de Gateway API
 helm repo add jetstack https://charts.jetstack.io
@@ -206,6 +233,6 @@ Suppression complète : `terraform destroy`
 - [x] J3 : Azure Container Registry + AKS (Entra ID, Azure RBAC, CNI Overlay)
 - [x] J4 : déploiement de l'application, Gateway API (Istio), Azure DNS, HTTPS Let's Encrypt
 - [x] J5 : CI/CD GitHub Actions sans secret (OIDC), rôle personnalisé, RBAC par namespace
-- [ ] J6 : Key Vault + Workload Identity, driver CSI, désactivation des comptes locaux AKS, revue des accès
+- [x] J6 : Key Vault privé + Workload Identity, utilisateurs/groupes, rôle personnalisé, comptes locaux AKS désactivés, revue des accès
 - [ ] J7 : Azure Policy, budget, Azure Monitor (KQL), sauvegarde de la VM
 - [ ] Bonus : déploiement GitOps avec Argo CD, chart Helm, IP publique statique en Terraform
