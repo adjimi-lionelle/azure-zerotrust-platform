@@ -39,7 +39,7 @@ resource "azurerm_private_dns_zone_virtual_network_link" "kv" {
   private_dns_zone_name = azurerm_private_dns_zone.kv.name
   virtual_network_id    = azurerm_virtual_network.vnet.id
 }
-
+ 
 # Point de terminaison privé : une carte réseau du coffre dans snet-pe
 resource "azurerm_private_endpoint" "kv" {
   name                = "pe-kv-${var.prefix}"

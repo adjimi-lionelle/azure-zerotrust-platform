@@ -1,0 +1,89 @@
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: ibai-gateway
+  namespace: ibai
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt-prod
+spec:
+  gatewayClassName: approuting-istio
+  listeners:
+    - name: http
+      port: 80
+      protocol: HTTP
+      allowedRoutes:
+        namespaces:
+          from: Same
+    - name: https
+      protocol: HTTPS
+      port: 443
+      hostname: passresto.cm
+      tls:
+        mode: Terminate
+        certificateRefs:
+          - name: passresto-tls
+      allowedRoutes:
+        namespaces:
+          from: Same
+    - name: https-www
+      protocol: HTTPS
+      port: 443
+      hostname: www.passresto.cm
+      tls:
+        mode: Terminate
+        certificateRefs:
+          - name: passresto-www-tls
+      allowedRoutes:
+        namespaces:
+          from: Same
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: ibai
+  namespace: ibai
+spec:
+  parentRefs:
+    - name: ibai-gateway
+      sectionName: https
+    - name: ibai-gateway
+      sectionName: https-www
+  hostnames:
+    - passresto.cm
+    - www.passresto.cm
+  rules:
+    - matches:
+        - path: { type: PathPrefix, value: /api }
+        - path: { type: PathPrefix, value: /media }
+        - path: { type: PathPrefix, value: /uploads }
+        - path: { type: PathPrefix, value: /bundles }
+      backendRefs:
+        - name: ibai-backend
+          port: 80
+
+    - matches:
+        - path: { type: PathPrefix, value: / }
+      backendRefs:
+        - name: ibai-frontend
+          port: 80
+
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: ibai-redirect-https
+  namespace: ibai
+spec:
+  parentRefs:
+    - name: ibai-gateway
+      sectionName: http
+  hostnames:
+    - passresto.cm
+    - www.passresto.cm
+  rules:
+    - filters:
+        - type: RequestRedirect
+
+          requestRedirect:
+            scheme: https
+            statusCode: 301

@@ -1,32 +1,47 @@
 # azure-zerotrust-platform
 
-Infrastructure Azure entièrement décrite en **Terraform** pour héberger une application Symfony + React + MySQL selon une approche **Zero Trust** : aucune VM exposée sur Internet, aucun secret dans le code, accès basé sur les identités (Entra ID + RBAC).
+Infrastructure Azure décrite en **Terraform** pour héberger une application **Symfony + React + MySQL** sur **AKS** selon une approche **Zero Trust** : aucune VM exposée sur Internet, aucun secret dans le code ni dans la CI/CD, accès fondé sur les identités (Entra ID + Azure RBAC) avec le moindre privilège.
 
-**Auteure :** Lionelle ADJIMI ADAMOU — M2 Ingénierie des Réseaux et des Systèmes, UVSQ (Paris-Saclay)
+🌐 **Application en ligne :** https://passresto.cm (disponible pendant les sessions de lab : l'infrastructure est arrêtée le reste du temps pour maîtriser les coûts)
 
-**Technologies :** Terraform (azurerm 4.x) · Azure (VNet, NSG, ASG, VM Linux, Bastion, Network Watcher, ACR, AKS, Key Vault, Azure Policy) · MySQL · GitHub Actions · Helm
+**Auteure :** Lionelle ADJIMI ADAMOU — M2 Ingénierie des Réseaux et des Systèmes, UVSQ (Paris-Saclay) · projet personnel de préparation à l'AZ-104
+
+**Technologies :** Terraform (azurerm 4.x) · Azure (VNet, NSG, ASG, VM Linux, Bastion, Network Watcher, ACR, AKS, Azure DNS, identités managées, Entra ID) · Kubernetes · Gateway API (Istio) · cert-manager / Let's Encrypt · Docker · GitHub Actions (OIDC) · MySQL
 
 ## En bref
 
-- **0 IP publique sur les VM** : administration uniquement via Azure Bastion (HTTPS + authentification Entra ID).
-- **Segmentation réseau** : 4 sous-réseaux, NSG par rôle, règles ciblant des Application Security Groups, Deny-All explicite.
+- **0 IP publique sur les VM** : administration uniquement via Azure Bastion (activé le temps d'une session).
+- **Segmentation réseau** : 4 sous-réseaux, un NSG par rôle, règles ciblant des Application Security Groups, Deny-All explicite.
 - **Défense en profondeur** : MySQL n'accepte que le sous-réseau AKS, au niveau du NSG **et** au niveau de l'utilisateur MySQL.
+- **AKS intégré à Entra ID** : authentification Entra ID, autorisations Azure RBAC jusque dans les namespaces, API restreinte par IP.
+- **ACR privé** : compte administrateur désactivé, images tirées par identité managée (AcrPull).
+- **HTTPS** : certificats Let's Encrypt émis et renouvelés automatiquement par cert-manager, redirection HTTP → HTTPS.
+- **CI/CD sans secret** : GitHub Actions s'authentifie par fédération OIDC ; droits limités à l'ACR et au namespace applicatif.
 - **Infrastructure as Code** : tout est recréable avec `terraform apply`, state distant sécurisé (sans clé d'accès).
-- **Vérifié** : connexion via Bastion, blocage testé depuis la jumpbox, règles confirmées avec Network Watcher.
 
 ## Architecture
 
 ```
-                         Internet
-                            │ 80/443 (J3)
-Toi ──HTTPS──► Azure Bastion│
-              (seule IP     │
-               publique)    ▼
+  Utilisateur ──HTTPS──► passresto.cm (Azure DNS)
+                                │ 443 (80 → redirection 301)
+                                ▼
 VNet vnet-zt 10.0.0.0/16 — Spain Central
-├── AzureBastionSubnet  10.0.4.0/26  → Azure Bastion (Basic, activable par session)
-├── snet-admin          10.0.3.0/24  → vm-zt-jumpbox 10.0.3.10   NSG : 22 depuis Bastion → asg-jumpbox
-├── snet-db             10.0.2.0/24  → vm-zt-db 10.0.2.10        NSG : 3306 depuis snet-aks, 22 depuis Bastion → asg-db
-└── snet-aks            10.0.1.0/24  → AKS (J3)                  NSG : 80/443 depuis Internet
+├── snet-aks            10.0.1.0/24  → AKS aks-zt (2 nœuds, Azure CNI Overlay)
+│                                      Gateway API (Istio) → ibai-frontend / ibai-backend
+│                                      NSG : 80/443 depuis Internet
+├── snet-db             10.0.2.0/24  → vm-zt-db 10.0.2.10 (MySQL)
+│                                      NSG : 3306 depuis snet-aks, 22 depuis Bastion → asg-db
+├── snet-admin          10.0.3.0/24  → vm-zt-jumpbox 10.0.3.10
+│                                      NSG : 22 depuis Bastion → asg-jumpbox
+└── AzureBastionSubnet  10.0.4.0/26  → Azure Bastion (Basic, activable par session)
+
+  Admin ──HTTPS + Entra ID──► Azure Bastion ──SSH──► VM (aucune IP publique)
+
+  GitHub Actions ──OIDC──► Entra ID ──► identité id-zt-github
+        ├── AcrPush ───────────────► acrztcuofro (ACR privé)
+        └── az aks command invoke ─► aks-zt, namespace ibai uniquement
+                                       ▲
+                     AKS tire les images par identité managée (AcrPull)
 ```
 
 ![Topologie](docs/topologie-j1.png)
@@ -39,12 +54,19 @@ VNet vnet-zt 10.0.0.0/16 — Spain Central
 | Authentification forte | Clé SSH dédiée au projet, mot de passe désactivé sur les VM |
 | Segmentation | Un sous-réseau et un NSG par rôle ; Deny-All (4096) pour neutraliser `AllowVnetInBound` |
 | Règles par rôle | Application Security Groups (`asg-db`, `asg-jumpbox`) plutôt que des IP |
-| Base de données | MySQL écoute sur l'IP privée uniquement ; utilisateur `app@10.0.1.%`, droits limités à sa base |
-| Identités | Identité managée (System-assigned) sur chaque VM, prête pour Key Vault (J6) |
+| Base de données | MySQL écoute sur l'IP privée uniquement ; utilisateur `ibai@10.0.1.%`, droits limités à sa base |
+| Accès au cluster | Entra ID + Azure RBAC pour Kubernetes ; API server limitée à l'IP de l'administratrice ; `kubelogin` |
+| Registre d'images | ACR Basic, compte admin désactivé ; AKS tire les images avec son identité kubelet (rôle AcrPull) |
+| Exposition de l'application | Gateway API (module Istio d'AKS) ; seul point d'entrée public du cluster |
+| Chiffrement en transit | HTTPS Let's Encrypt via cert-manager (défi HTTP-01 sur la Gateway), redirection 301 |
+| CI/CD | Fédération OIDC GitHub → Entra ID : aucun secret stocké dans GitHub. Le *subject* inclut les ID immuables du dépôt et la branche `main` |
+| Moindre privilège du pipeline | `AcrPush` sur l'ACR ; **rôle personnalisé** limité à `az aks command invoke` (ne permet ni d'arrêter ni de supprimer le cluster) ; `AKS RBAC Writer` sur le seul namespace `ibai` |
 | State Terraform | Azure Storage, clés d'accès désactivées, auth Entra ID + RBAC, versioning, verrou `CanNotDelete` |
-| Secrets | Aucun dans le dépôt : `terraform.tfvars` exclu, mot de passe MySQL hors Git (Key Vault au J6) |
+| Secrets | Aucun dans les dépôts (`terraform.tfvars`, `.env.local`, clés JWT exclus) ; Secrets Kubernetes aujourd'hui, Key Vault + Workload Identity au J6 |
 
-## Vérifications (J2)
+## Vérifications
+
+### Réseau et VM
 
 | Test | Résultat |
 |---|---|
@@ -55,47 +77,124 @@ VNet vnet-zt 10.0.0.0/16 — Spain Central
 | Règles de sécurité effectives sur `nic-zt-db` | NSG du sous-réseau + règles par défaut |
 
 ![Connexion Bastion](docs/j2-bastion-ssh.png)
-![Test NSG](docs/j2-nsg-test.png)
+![Test NSG](docs/nsg-test.png)
+
+### ACR et AKS
+
+| Test | Résultat |
+|---|---|
+| `az acr login` puis `docker push` | Push accepté via Entra ID (compte admin désactivé) |
+| Pod de test tirant une image de l'ACR | Image tirée sans secret (identité kubelet + AcrPull) |
+| `kubectl get nodes` via `kubelogin` | Authentification Entra ID, droits Azure RBAC |
+
+
+### Application et HTTPS
+
+| Test | Résultat |
+|---|---|
+| `kubectl -n ibai get pods,gateway` | Backend, frontend Running ; Gateway Programmed |
+| Connexion backend → MySQL (`10.0.2.10:3306`) | OK depuis snet-aks ; base importée (15 tables) |
+| `kubectl -n ibai get certificate` | `passresto-tls` et `passresto-www-tls` : `READY = True` |
+| `curl -I https://passresto.cm` | `HTTP/2 200`, certificat Let's Encrypt valide |
+| `curl -I http://passresto.cm` | `301` vers `https://passresto.cm/` |
+
+![HTTPS](docs/https.png)
+
+### CI/CD sans secret
+
+| Test | Résultat |
+|---|---|
+| `git push` sur `main` (dépôt applicatif) | Pipeline vert en ~4 min : OIDC → build → push → déploiement |
+| Images dans l'ACR | Tag = commit court (`499f90c`) à côté de l'image manuelle `v1` |
+| Secrets du dépôt GitHub | Aucun : seulement 3 variables publiques (client, tenant, abonnement) |
+| `kubectl -n ibai get deploy -o wide` | Déploiements sur l'image `:499f90c` |
+
+![Pipeline](docs/pipeline-success.jpec)
+![Fédération OIDC](docs/oidc-federation.jpec)
+![Images ACR](docs/images-acr.jpeg)
 
 ## Problèmes rencontrés et résolus
 
 - **Série B indisponible en France Central** pour l'abonnement Azure for Students (`SkuNotAvailable`) → diagnostic avec `az vm list-skus`, migration vers **Spain Central** (région autorisée par la policy de l'abonnement) en recréant l'infra avec Terraform.
-- **Manque de capacité ponctuel** (`AllocationFailed`) → taille définie **par VM** dans une table `locals` (`for_each`) : `Standard_B2ats_v2` (jumpbox), `Standard_B2ts_v2` (db).
+- **Manque de capacité ponctuel** (`AllocationFailed`) sur les VM puis sur AKS → taille définie **par VM** dans une table `locals` (`for_each`), autre taille pour le pool AKS.
+- **Quota de 6 vCPU régionaux** → arbitrage entre nœuds AKS et VM ; jumpbox arrêtée quand le cluster tourne. Limite identifiée : pas de nœud supplémentaire (*surge*) possible pour une mise à niveau d'AKS.
+- **istiod en `Pending` (CPU insuffisant)** → analyse des *requests* vs consommation réelle, passage à 2 nœuds.
+- **ingress-NGINX retiré** (fin de maintenance upstream) → choix de **Gateway API** avec le module Istio managé d'AKS.
+- **Délégation DNS** : les serveurs de noms du registrar ne servaient pas la zone → zone **Azure DNS** gérée en Terraform et délégation chez le registrar.
+- **Fédération OIDC refusée** (`AADSTS700213`) → GitHub inclut désormais les **ID immuables** du propriétaire et du dépôt dans le *subject* ; règle de fédération mise à jour (protection contre la réutilisation d'un nom de dépôt).
+- **`az aks command invoke` renvoie un succès même si `kubectl` échoue** → lecture du champ `exitCode` dans le pipeline pour ne pas afficher de faux succès.
+- **Dérive Terraform** (`upgrade_settings` ajoutés par Azure) → valeurs par défaut inscrites dans le code pour qu'il reste la source de vérité.
 - **Cohérence à terme de l'API** dans une région récente (faux 404, dérive du state) → resynchronisation du state, `-parallelism` réduit.
-- **Provider figé en 3.0.0** → passage à `azurerm ~> 4.0`.
+- **IPv6 non routé sur certains réseaux** (Terraform et `az` bloqués) → diagnostic `ping` / `ping -4`, IPv6 désactivé le temps de la session.
+- **Provider figé en 3.0.0** → passage à `azurerm ~> 4.0` et adaptation aux arguments renommés.
 
 ## Structure
 
 ```
 infra/
-├── main.tf          # provider + resource group
-├── backend.tf       # state distant (Azure Storage)
+├── main.tf          # providers + resource group
+├── backend.tf       # state distant (Azure Storage, auth Entra ID)
 ├── variables.tf
-├── outputs.tf       # IDs, IP privées des VM
+├── outputs.tf       # IDs, IP privées, ACR, AKS, DNS, identité GitHub
 ├── network.tf       # VNet + sous-réseaux
 ├── security.tf      # NSG + ASG + associations
-└── compute.tf       # NIC, VM (for_each), Azure Bastion (activable)
+├── compute.tf       # NIC, VM (for_each), Azure Bastion (activable)
+├── containers.tf    # ACR, AKS, rôles AcrPull et administration du cluster
+├── dns.tf           # zone Azure DNS passresto.cm
+└── identity.tf      # identité GitHub, fédération OIDC, rôle personnalisé, RBAC namespace
+k8s/
+├── backend.yaml         # Deployment + Service + PVC (uploads)
+├── frontend.yaml        # Deployment + Service
+├── gateway.yaml         # Gateway HTTPS + routes + redirection HTTP → HTTPS
+└── cluster-issuer.yaml  # Let's Encrypt (ACME, défi HTTP-01 via Gateway API)
 ```
+
+Le code de l'application et son workflow `.github/workflows/ci.yml` sont dans un **dépôt applicatif séparé** : l'infrastructure et l'application ont des cycles de vie différents.
 
 ## Déploiement
 
-Prérequis : Azure CLI, Terraform ≥ 1.6, un abonnement Azure, une clé SSH (`ssh-keygen -t rsa -b 4096 -f ~/.ssh/azure_zt`).
+Prérequis : Azure CLI, Terraform ≥ 1.6, kubectl + kubelogin, Helm, un abonnement Azure, une clé SSH (`ssh-keygen -t rsa -b 4096 -f ~/.ssh/azure_zt`).
 
 ```bash
 az login
 cd infra
 cp terraform.tfvars.example terraform.tfvars   # subscription_id, my_ip, location
 terraform init
-terraform apply                                # infra sans Bastion
+terraform apply                                # infra (sans Bastion)
 terraform apply -var="bastion_enabled=true"    # avec Bastion, le temps d'une session
 ```
+
+Cluster et application :
+
+```bash
+az aks get-credentials -g rg-zt-lab -n aks-zt
+kubelogin convert-kubeconfig -l azurecli
+
+# Secrets de l'application, créés hors Git (Key Vault au J6)
+kubectl create namespace ibai
+kubectl -n ibai create secret generic ibai-backend --from-env-file=<fichier local>
+kubectl -n ibai create secret generic ibai-jwt --from-file=<dossier des clés JWT>
+
+# cert-manager avec le support de Gateway API
+helm repo add jetstack https://charts.jetstack.io
+helm install cert-manager jetstack/cert-manager -n cert-manager --create-namespace \
+  --set crds.enabled=true \
+  --set config.apiVersion=controller.config.cert-manager.io/v1alpha1 \
+  --set config.kind=ControllerConfiguration \
+  --set config.enableGatewayAPI=true
+
+kubectl apply -f k8s/
+```
+
+Les déploiements suivants sont faits par la CI/CD à chaque push sur `main` du dépôt applicatif.
 
 Fin de session (maîtrise des coûts) :
 
 ```bash
 terraform apply                                # supprime Bastion
-az vm deallocate -g rg-zt-lab -n vm-zt-jumpbox --no-wait
+az aks stop -g rg-zt-lab -n aks-zt
 az vm deallocate -g rg-zt-lab -n vm-zt-db --no-wait
+az vm deallocate -g rg-zt-lab -n vm-zt-jumpbox --no-wait
 ```
 
 Suppression complète : `terraform destroy`
@@ -104,8 +203,9 @@ Suppression complète : `terraform destroy`
 
 - [x] J1 : backend distant, VNet, sous-réseaux, NSG, ASG
 - [x] J2 : VM sans IP publique, Azure Bastion, MySQL, tests Network Watcher
-- [ ] J3 : Azure Container Registry + AKS
-- [ ] J4 : déploiement de l'application avec Helm
-- [ ] J5 : CI/CD GitHub Actions (OIDC, sans secret)
-- [ ] J6 : gestion des accès (RBAC, identités managées, Key Vault, Workload Identity)
-- [ ] J7 : Azure Policy, budget, audit KQL
+- [x] J3 : Azure Container Registry + AKS (Entra ID, Azure RBAC, CNI Overlay)
+- [x] J4 : déploiement de l'application, Gateway API (Istio), Azure DNS, HTTPS Let's Encrypt
+- [x] J5 : CI/CD GitHub Actions sans secret (OIDC), rôle personnalisé, RBAC par namespace
+- [ ] J6 : Key Vault + Workload Identity, driver CSI, désactivation des comptes locaux AKS, revue des accès
+- [ ] J7 : Azure Policy, budget, Azure Monitor (KQL), sauvegarde de la VM
+- [ ] Bonus : déploiement GitOps avec Argo CD, chart Helm, IP publique statique en Terraform

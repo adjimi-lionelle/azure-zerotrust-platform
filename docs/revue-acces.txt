@@ -1,0 +1,16 @@
+Qui                                                                Role                                         Portee
+-----------------------------------------------------------------  -------------------------------------------  --------------------------------------------------------------------------------------------------------------------------------------------------------
+6dbebbae-3470-4b88-a3b5-73acf3967c41                               Contributor                                  /subscriptions/<subscription-id>/resourceGroups/MC_rg-zt-lab_aks-zt_spaincentral
+lionelleadjimi_gmail.com#EXT#@lionelleadjimigmail.onmicrosoft.com  Azure Kubernetes Service RBAC Cluster Admin  /subscriptions/<subscription-id>/resourceGroups/rg-zt-lab/providers/Microsoft.ContainerService/managedClusters/aks-zt
+d8414d54-88e9-42e6-9a04-8bc77fc67eab                               AcrPull                                      /subscriptions/<subscription-id>/resourceGroups/rg-zt-lab/providers/Microsoft.ContainerRegistry/registries/acrztcuofro
+049c7c99-5070-492e-87f2-e2dacb376625                               Azure Kubernetes Service RBAC Writer         /subscriptions/<subscription-id>/resourceGroups/rg-zt-lab/providers/Microsoft.ContainerService/managedClusters/aks-zt/namespaces/ibai
+049c7c99-5070-492e-87f2-e2dacb376625                               AcrPush                                      /subscriptions/<subscription-id>/resourceGroups/rg-zt-lab/providers/Microsoft.ContainerRegistry/registries/acrztcuofro
+049c7c99-5070-492e-87f2-e2dacb376625                               AKS Run Command (zt)                         /subscriptions/<subscription-id>/resourceGroups/rg-zt-lab/providers/Microsoft.ContainerService/managedClusters/aks-zt
+lionelleadjimi_gmail.com#EXT#@lionelleadjimigmail.onmicrosoft.com  Key Vault Secrets Officer                    /subscriptions/<subscription-id>/resourceGroups/rg-zt-lab/providers/Microsoft.KeyVault/vaults/kv-zt-cuofro
+grp-zt-ops                                                         VM Operator (zt)                             /subscriptions/<subscription-id>/resourceGroups/rg-zt-lab
+grp-zt-audit                                                       Reader                                       /subscriptions/<subscription-id>/resourceGroups/rg-zt-lab
+grp-zt-dev                                                         Azure Kubernetes Service Cluster User Role   /subscriptions/<subscription-id>/resourceGroups/rg-zt-lab/providers/Microsoft.ContainerService/managedClusters/aks-zt
+grp-zt-dev                                                         Azure Kubernetes Service RBAC Writer         /subscriptions/<subscription-id>/resourceGroups/rg-zt-lab/providers/Microsoft.ContainerService/managedClusters/aks-zt/namespaces/ibai
+grp-zt-dev                                                         Reader                                       /subscriptions/<subscription-id>/resourceGroups/rg-zt-lab
+grp-zt-ops                                                         Reader                                       /subscriptions/<subscription-id>/resourceGroups/rg-zt-lab
+18bde0ef-61c7-450d-95e1-9a1065858843                               Key Vault Secrets User                       /subscriptions/<subscription-id>/resourceGroups/rg-zt-lab/providers/Microsoft.KeyVault/vaults/kv-zt-cuofro

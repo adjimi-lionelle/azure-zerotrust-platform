@@ -54,3 +54,26 @@ resource "azurerm_role_assignment" "github_aks_ns_writer" {
   role_definition_name = "Azure Kubernetes Service RBAC Writer"
   principal_id         = azurerm_user_assigned_identity.github.principal_id
 }
+
+# --- Identité du pod backend (Workload Identity)
+resource "azurerm_user_assigned_identity" "backend" {
+  name                = "id-${var.prefix}-ibai-backend"
+  resource_group_name = azurerm_resource_group.rg.name
+  location            = azurerm_resource_group.rg.location
+  tags                = var.tags
+}
+
+resource "azurerm_federated_identity_credential" "backend" {
+  name                      = "aks-ibai-backend"
+  user_assigned_identity_id = azurerm_user_assigned_identity.backend.id
+  issuer                    = azurerm_kubernetes_cluster.aks.oidc_issuer_url
+  audience                  = ["api://AzureADTokenExchange"]
+  subject                   = "system:serviceaccount:ibai:ibai-backend"
+}
+
+
+resource "azurerm_role_assignment" "backend_kv_secrets_user" {
+  scope                = azurerm_key_vault.kv.id
+  role_definition_name = "Key Vault Secrets User"
+  principal_id         = azurerm_user_assigned_identity.backend.principal_id
+}

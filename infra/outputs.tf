@@ -58,3 +58,16 @@ output "tenant_id" {
 output "key_vault_name" {
   value = azurerm_key_vault.kv.name
 }
+
+output "team_upns" {
+  value = { for k, u in azuread_user.team : k => u.user_principal_name }
+}
+
+output "team_passwords" {
+  value     = { for k, p in random_password.team : k => p.result }
+  sensitive = true
+}
+
+output "backend_identity_client_id" {
+  value = azurerm_user_assigned_identity.backend.client_id
+}
