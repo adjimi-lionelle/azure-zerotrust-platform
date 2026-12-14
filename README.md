@@ -232,11 +232,11 @@ Suppression complète : `terraform destroy`
 
 ## Avancement
 
-- [x] J1 : backend distant, VNet, sous-réseaux, NSG, ASG
-- [x] J2 : VM sans IP publique, Azure Bastion, MySQL, tests Network Watcher
-- [x] J3 : Azure Container Registry + AKS (Entra ID, Azure RBAC, CNI Overlay)
-- [x] J4 : déploiement de l'application, Gateway API (Istio), Azure DNS, HTTPS Let's Encrypt
-- [x] J5 : CI/CD GitHub Actions sans secret (OIDC), rôle personnalisé, RBAC par namespace
-- [x] J6 : Key Vault privé + Workload Identity, utilisateurs/groupes, rôle personnalisé, comptes locaux AKS désactivés, revue des accès
-- [ ] J7 : Azure Policy, budget, Azure Monitor (KQL), sauvegarde de la VM
-- [ ] Bonus : déploiement GitOps avec Argo CD, chart Helm, IP publique statique en Terraform
+- [x]   backend distant, VNet, sous-réseaux, NSG, ASG
+- [x]   VM sans IP publique, Azure Bastion, MySQL, tests Network Watcher
+- [x]  Azure Container Registry + AKS (Entra ID, Azure RBAC, CNI Overlay)
+- [x]  déploiement de l'application, Gateway API (Istio), Azure DNS, HTTPS Let's Encrypt
+- [x]  CI/CD GitHub Actions sans secret (OIDC), rôle personnalisé, RBAC par namespace
+- [x]  Key Vault privé + Workload Identity, utilisateurs/groupes, rôle personnalisé, comptes locaux AKS désactivés, revue des accès
+- [ ]  Azure Policy, budget, Azure Monitor (KQL), sauvegarde de la VM
+- [ ]  déploiement GitOps avec Argo CD, chart Helm, IP publique statique en Terraform
