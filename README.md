@@ -4,7 +4,7 @@ Infrastructure Azure décrite avec **Terraform** pour héberger une application 
 
 **Application :** https://passresto.cm (disponible pendant les sessions de lab ; infrastructure arrêtée le reste du temps pour maîtriser les coûts).
 
-**Auteure :** Lionelle ADJIMI ADAMOU — M2 Ingénierie des Réseaux et des Systèmes, UVSQ · Projet personnel de préparation à l’AZ-104.
+**Auteur :** Lionelle ADJIMI ADAMOU — M2 Ingénierie des Réseaux et des Systèmes, UVSQ · Projet personnel de préparation à l’AZ-104.
 
 ## Technologies
 
@@ -103,6 +103,6 @@ terraform plan
 
 # Création ou mise à jour de l'infrastructure
 terraform apply
-```bash
+```
 
 Après le déploiement de l'infrastructure, les composants Kubernetes et l'application sont déployés sur AKS à l'aide des manifestes Kubernetes et du pipeline CI/CD GitHub Actions.
