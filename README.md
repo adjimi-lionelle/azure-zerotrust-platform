@@ -52,22 +52,14 @@ VNet vnet-zt 10.0.0.0/16 — Spain Central
 
 ## Choix de sécurité
 
-| Mesure | Mise en œuvre |
+| Couche | Mise en œuvre |
 |---|---|
-| Pas d'exposition des VM | Aucune IP publique ; SSH uniquement via Azure Bastion |
-| Authentification forte | Clé SSH dédiée au projet, mot de passe désactivé sur les VM |
-| Segmentation | Un sous-réseau et un NSG par rôle ; Deny-All (4096) pour neutraliser `AllowVnetInBound` |
-| Règles par rôle | Application Security Groups (`asg-db`, `asg-jumpbox`) plutôt que des IP |
-| Base de données | MySQL écoute sur l'IP privée uniquement ; utilisateur `ibai@10.0.1.%`, droits limités à sa base |
-| Accès au cluster | Entra ID + Azure RBAC pour Kubernetes ; API server limitée à l'IP de l'administratrice ; `kubelogin` |
-| Registre d'images | ACR Basic, compte admin désactivé ; AKS tire les images avec son identité kubelet (rôle AcrPull) |
-| Exposition de l'application | Gateway API (module Istio d'AKS) ; seul point d'entrée public du cluster |
-| Chiffrement en transit | HTTPS Let's Encrypt via cert-manager (défi HTTP-01 sur la Gateway), redirection 301 |
-| CI/CD | Fédération OIDC GitHub → Entra ID : aucun secret stocké dans GitHub. Le *subject* inclut les ID immuables du dépôt et la branche `main` |
-| Moindre privilège du pipeline | `AcrPush` sur l'ACR ; **rôle personnalisé** limité à `az aks command invoke` (ne permet ni d'arrêter ni de supprimer le cluster) ; `AKS RBAC Writer` sur le seul namespace `ibai` |
-| State Terraform | Azure Storage, clés d'accès désactivées, auth Entra ID + RBAC, versioning, verrou `CanNotDelete` |
-| Secrets | Aucun dans les dépôts ni dans le state Terraform. Key Vault en RBAC, pare-feu (IP d'administration) + point de terminaison privé et zone DNS privée ; le pod backend y accède via **Workload Identity** (fédération OIDC du ServiceAccount) et le driver CSI, avec rotation automatique |
-| Accès humains | Rôles attribués à des **groupes** Entra ID (dev, ops, audit) ; rôle personnalisé **VM Operator** (démarrer/arrêter sans créer ni supprimer) ; **comptes locaux AKS désactivés** (accès 100 % Entra ID) |
+| Réseau | Un sous-réseau et un NSG par rôle, règles par ASG, Deny-All ; aucune IP publique sur les VM (accès via Azure Bastion) ; MySQL joignable uniquement depuis AKS |
+| Exposition | Seul point d'entrée public : Gateway API (Istio) en HTTPS Let's Encrypt ; API AKS limitée à l'IP d'administration |
+| Identités | Entra ID partout : Azure RBAC jusque dans les namespaces, comptes locaux AKS désactivés, rôles attribués à des groupes (dev, ops, audit) |
+| Moindre privilège | Rôles personnalisés (VM Operator, AKS Run Command), portées minimales, revue des accès documentée |
+| Secrets | Aucun secret dans Git, GitHub ou le state Terraform : CI/CD par fédération OIDC, Key Vault privé lu par le pod via Workload Identity |
+| State Terraform | Azure Storage sans clé d'accès (auth Entra ID), versioning, verrou `CanNotDelete` |
 
 ## Vérifications
 
