@@ -70,11 +70,11 @@ Les droits du pipeline sont limités à l’ACR et au namespace applicatif.
 
 ## Principaux défis techniques
 
-- Indisponibilité de certaines tailles de VM dans la région initiale : migration vers Spain Central.
-- Quotas et capacité Azure for Students : adaptation des tailles de VM et du nombre de nœuds AKS.
-- Mise en place de Gateway API avec Istio pour l’exposition de l’application.
-- Résolution des problèmes de fédération OIDC entre GitHub Actions et Entra ID.
-- Gestion de la cohérence entre les ressources Azure et le state Terraform.
+## Principaux défis techniques
+
+- **Contraintes de capacité Azure for Students :** indisponibilité de certaines tailles de VM dans la région initiale et adaptation de l'infrastructure vers Spain Central.
+- **Mise en place de Gateway API avec Istio :** configuration de l'exposition de l'application sur AKS et gestion du trafic HTTP/HTTPS.
+- **Fédération OIDC entre GitHub Actions et Microsoft Entra ID :** configuration de l'authentification sans secret pour sécuriser le pipeline CI/CD.
 
 ## Structure du projet
 
