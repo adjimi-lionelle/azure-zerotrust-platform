@@ -13,7 +13,7 @@ Terraform · Azure (VNet, NSG, VM Linux, Bastion, ACR, AKS, Key Vault, Azure DNS
 ## Architecture et sécurité
 
 - **Réseau segmenté :** sous-réseaux et NSG dédiés aux différents rôles.
-- **VM privées :** aucune adresse IP publique ; administration via Azure Bastion.
+- **VM sans IP publique :** administration de la VM Linux via Azure Bastion.
 - **Accès MySQL limité :** seul le sous-réseau AKS peut accéder à la base.
 - **Identités et permissions :** Entra ID et Azure RBAC avec le principe du moindre privilège.
 - **Accès AKS et ACR sécurisés :** authentification Entra ID, accès à l'API AKS restreint par IP, identité managée pour récupérer les images ACR et compte administrateur ACR désactivé.
@@ -68,28 +68,41 @@ Les droits du pipeline sont limités à l’ACR et au namespace applicatif.
 
 ![Application accessible en HTTPS](docs/https.png)
 
-## Principaux défis techniques
 
 ## Principaux défis techniques
 
-- **Contraintes de capacité Azure for Students :** indisponibilité de certaines tailles de VM dans la région initiale et adaptation de l'infrastructure vers Spain Central.
+- **Contraintes de capacité Azure for Students :** adaptation du dimensionnement à la limite de 6 vCPU, avec une VM Linux de 2 vCPU et deux nœuds AKS de 2 vCPU chacun, ainsi que le changement de région vers Spain Central en raison de l'indisponibilité de certaines tailles de VM.
 - **Mise en place de Gateway API avec Istio :** configuration de l'exposition de l'application sur AKS et gestion du trafic HTTP/HTTPS.
 - **Fédération OIDC entre GitHub Actions et Microsoft Entra ID :** configuration de l'authentification sans secret pour sécuriser le pipeline CI/CD.
 
 ## Structure du projet
 
-- `infra/` : configuration Terraform du réseau, de la sécurité, des VM, d’AKS, du DNS, des identités et de Key Vault.
-- `k8s/` : manifestes Kubernetes pour le backend, le frontend, la Gateway HTTPS et l’intégration Key Vault.
-- `docs/` : captures d’écran illustrant les déploiements et les vérifications.
-- Le code applicatif et le workflow CI/CD sont dans un dépôt séparé de l’infrastructure.
+- `infra/` : configuration Terraform du réseau, de la sécurité, de la VM, d'AKS, du DNS, des identités et de Key Vault.
+- `k8s/` : manifestes Kubernetes pour le backend, le frontend, la Gateway HTTPS et l'intégration Key Vault.
+- `docs/` : captures d'écran illustrant les déploiements et les vérifications.
+- Le code applicatif et le workflow CI/CD sont dans un dépôt séparé de l'infrastructure.
 
 ## Déploiement
 
 Prérequis : Azure CLI, Terraform, kubectl, kubelogin, Helm et un abonnement Azure.
 
+Depuis la racine du dépôt :
+
 ```bash
+# Connexion à Azure
 az login
+
+# Accès au dossier Terraform
 cd infra
+
+# Initialisation de Terraform
 terraform init
+
+# Prévisualisation des changements
 terraform plan
+
+# Création ou mise à jour de l'infrastructure
 terraform apply
+```bash
+
+Après le déploiement de l'infrastructure, les composants Kubernetes et l'application sont déployés sur AKS à l'aide des manifestes Kubernetes et du pipeline CI/CD GitHub Actions.
