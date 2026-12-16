@@ -91,4 +91,5 @@ Prérequis : Azure CLI, Terraform, kubectl, kubelogin, Helm et un abonnement Azu
 az login
 cd infra
 terraform init
+terraform plan
 terraform apply
