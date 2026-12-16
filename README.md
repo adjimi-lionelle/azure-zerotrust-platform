@@ -27,12 +27,8 @@ Terraform · Azure (VNet, NSG, VM Linux, Bastion, ACR, AKS, Key Vault, Azure DNS
 
 ## CI/CD
 
-![Pipeline GitHub Actions exécuté avec succès](docs/pipeline-success.jpeg)
-
-![Fédération OIDC entre GitHub Actions et Entra ID](docs/oidc-federation.jpeg)
-
-
 À chaque push sur la branche `main` du dépôt applicatif, GitHub Actions :
+
 1. s’authentifie auprès d’Azure via OIDC ;
 2. construit l’image Docker ;
 3. publie l’image dans Azure Container Registry ;
@@ -40,20 +36,41 @@ Terraform · Azure (VNet, NSG, VM Linux, Bastion, ACR, AKS, Key Vault, Azure DNS
 
 Les droits du pipeline sont limités à l’ACR et au namespace applicatif.
 
+### Exécution du pipeline
+
+![Pipeline GitHub Actions exécuté avec succès](docs/pipeline-success.jpeg)
+
+### Fédération OIDC avec Microsoft Entra ID
+
+![Fédération OIDC entre GitHub Actions et Entra ID](docs/oidc-federation.jpeg)
+
 ## Vérifications réalisées
-
-![Application accessible en HTTPS](docs/https.png)
-
-![Secrets récupérés depuis Azure Key Vault](docs/secrets.png)
-
 
 - Connexion aux VM via Bastion, sans IP publique.
 - Vérification des règles réseau avec Azure Network Watcher.
 - Accès MySQL autorisé depuis AKS et bloqué depuis le réseau d’administration.
+
+![Vérification des règles réseau avec Network Watcher](docs/nsg-test.png)
+
 - Authentification Entra ID et Azure RBAC sur AKS.
 - Récupération des images ACR sans secret.
+
+![Images publiées dans Azure Container Registry](docs/images-acr.jpeg)
+
+![Vérification des accès RBAC](docs/check-access-ops.png)
+
+- Comptes locaux AKS désactivés.
+
+![Désactivation des comptes locaux AKS](docs/local-accounts-disabled.png)
+
 - Lecture des secrets Key Vault depuis le backend via Workload Identity.
+
+![Secrets récupérés depuis Azure Key Vault](docs/secrets.png)
+
 - Application déployée et accessible en HTTPS.
+
+![Application accessible en HTTPS](docs/https.png)
+
 - Pipeline GitHub Actions exécuté avec succès après un push.
 
 ## Principaux défis techniques
