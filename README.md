@@ -50,8 +50,6 @@ VNet vnet-zt 10.0.0.0/16 — Spain Central
         └── Key Vault Secrets User ──► kv-zt-cuofro via 10.0.5.4 (réseau privé)
 ```
 
-![Topologie](docs/topologie-j1.png)
-
 ## Choix de sécurité
 
 | Mesure | Mise en œuvre |
