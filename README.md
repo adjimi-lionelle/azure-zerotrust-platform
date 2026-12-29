@@ -8,7 +8,7 @@ Infrastructure Azure décrite avec **Terraform** pour héberger une application 
 
 ## Technologies
 
-Terraform · Azure (VNet, NSG, VM Linux, Bastion, ACR, AKS, Key Vault, Azure DNS) · Entra ID · Azure RBAC · Kubernetes · Istio Gateway API · Workload Identity · Docker · GitHub Actions · MySQL
+Terraform · Azure (VNet, NSG, VM Linux, Bastion, ACR, AKS, Key Vault, Azure DNS) · Entra ID · Azure RBAC · Kubernetes · Istio Gateway API · Workload Identity · Docker · GitHub Actions · Argo CD · Helm · Azure Policy · Azure Monitor · Azure Backup · MySQL
 
 ## Architecture et sécurité
 
@@ -19,7 +19,7 @@ Terraform · Azure (VNet, NSG, VM Linux, Bastion, ACR, AKS, Key Vault, Azure DNS
 - **Accès AKS et ACR sécurisés :** authentification Entra ID, accès à l'API AKS restreint par IP, identité managée pour récupérer les images ACR et compte administrateur ACR désactivé.
 - **Gestion des secrets :** Azure Key Vault avec Private Endpoint et Workload Identity.
 - **HTTPS :** certificats Let's Encrypt renouvelés automatiquement par cert-manager.
-- **CI/CD sans secret :** GitHub Actions s'authentifie auprès d'Azure par fédération OIDC.
+- **CI/CD sans secret Azure :** GitHub Actions s'authentifie auprès d'Azure par fédération OIDC.
 - **Infrastructure as Code :** ressources déployables et reproductibles avec Terraform.
 
 ## CI/CD
@@ -29,9 +29,9 @@ Terraform · Azure (VNet, NSG, VM Linux, Bastion, ACR, AKS, Key Vault, Azure DNS
 1. s’authentifie auprès d’Azure via OIDC ;
 2. construit l’image Docker ;
 3. publie l’image dans Azure Container Registry ;
-4. déploie la nouvelle version sur AKS.
+4. met à jour la version de l’image dans le dossier `k8s/` de ce dépôt.
 
-Les droits du pipeline sont limités à l’ACR et au namespace applicatif.
+Argo CD détecte ce changement et déploie la nouvelle version sur AKS. Le pipeline n’a accès qu’à l’ACR et à ce dépôt, pas au cluster.
 
 ### Exécution du pipeline
 
@@ -68,19 +68,72 @@ Les droits du pipeline sont limités à l’ACR et au namespace applicatif.
 
 ![Application accessible en HTTPS](docs/https.png)
 
+## Gouvernance
+
+Azure Policy bloque automatiquement les configurations à risque, même pour un
+compte Owner : ressources hors de la région choisie, IP publiques sur les
+machines et SSH ouvert à Internet. Les ressources sans tag `project` sont
+seulement signalées.
+
+Exemple : la création d'une règle SSH ouverte à Internet est refusée.
+
+![Règle SSH refusée par Azure Policy](docs/policy-deny-ssh.png)
+
+Un budget de 20 € par mois envoie un e-mail à 50, 80 et 100 % de la dépense.
+
+![Alerte de budget à 50 %](docs/budget-alert.png)
+
+**À améliorer :** la règle SSH ne détecte pas encore les plages de ports
+(ex. `20-30`), et le groupe de ressources géré par AKS n'est pas couvert.
+
+## Supervision
+
+Les journaux d'AKS et les accès au Key Vault sont centralisés dans Log Analytics.
+Une alerte e-mail est prévue si le CPU ou la mémoire des nœuds dépasse 80 %, ou
+si un pod de l'application redémarre en boucle.
+
+![État des pods dans Log Analytics](docs/monitoring-pods.png)
+
+![Règles d'alerte activées](docs/monitoring-alertes.png)
+
+## GitOps
+
+Argo CD synchronise AKS avec le dossier `k8s/` de ce dépôt et annule les
+modifications manuelles. Son interface n'est pas exposée sur Internet.
+
+```text
+$ kubectl get application ibai -n argocd
+NAME   SYNC STATUS   HEALTH STATUS
+ibai   Synced        Healthy
+```
+
+## Sauvegarde
+
+Azure Backup sauvegarde chaque jour la VM MySQL, avec 7 jours de conservation.
+Restauration testée : le disque a été restauré et les fichiers de la base ont été
+retrouvés.
+
+![Sauvegarde et restauration de la VM MySQL](docs/backup-restore.png)
+
+L'avertissement vient du quota de l'abonnement étudiant, qui empêche de créer une
+seconde VM. Le disque, lui, est bien restauré.
+
+**À améliorer :** les fichiers envoyés par les utilisateurs (volume AKS) ne sont
+pas encore sauvegardés.
 
 ## Principaux défis techniques
 
 - **Contraintes de capacité Azure for Students :** adaptation du dimensionnement à la limite de 6 vCPU, avec une VM Linux de 2 vCPU et deux nœuds AKS de 2 vCPU chacun, ainsi que le changement de région vers Spain Central en raison de l'indisponibilité de certaines tailles de VM.
 - **Mise en place de Gateway API avec Istio :** configuration de l'exposition de l'application sur AKS et gestion du trafic HTTP/HTTPS.
-- **Fédération OIDC entre GitHub Actions et Microsoft Entra ID :** configuration de l'authentification sans secret pour sécuriser le pipeline CI/CD.
+- **Fédération OIDC entre GitHub Actions et Microsoft Entra ID :** configuration de l'authentification sans secret Azure pour sécuriser le pipeline CI/CD.
 
 ## Structure du projet
 
-- `infra/` : configuration Terraform du réseau, de la sécurité, de la VM, d'AKS, du DNS, des identités et de Key Vault.
+- `infra/` : configuration Terraform du réseau, de la sécurité, de la VM, d'AKS, du DNS, des identités, de Key Vault, de la gouvernance, de la supervision et des sauvegardes.
 - `k8s/` : manifestes Kubernetes pour le backend, le frontend, la Gateway HTTPS et l'intégration Key Vault.
+- `argocd/` : réglages Helm d'Argo CD et définition de l'application à synchroniser.
 - `docs/` : captures d'écran illustrant les déploiements et les vérifications.
-- Le code applicatif et le workflow CI/CD sont dans un dépôt séparé de l'infrastructure.
+- Le code applicatif et le workflow CI/CD sont dans un dépôt privé séparé.
 
 ## Déploiement
 
@@ -105,32 +158,13 @@ terraform plan
 terraform apply
 ```
 
-Après le déploiement de l'infrastructure, les composants Kubernetes et l'application sont déployés sur AKS à l'aide des manifestes Kubernetes et du pipeline CI/CD GitHub Actions.
+Après le déploiement de l'infrastructure et l'installation des composants du cluster, Argo CD déploie l'application :
 
-### Gouvernance
+```bash
+# Depuis la racine du dépôt
+helm repo add argo https://argoproj.github.io/argo-helm
+helm install argocd argo/argo-cd -n argocd --create-namespace \
+  --version 10.20.14 -f argocd/argocd-values.yaml
 
-Azure Policy bloque automatiquement les configurations à risque, même pour un
-compte Owner : ressources hors de la région choisie, IP publiques sur les
-machines et SSH ouvert à Internet. Les ressources sans tag `project` sont
-seulement signalées.
-
-Exemple : la création d'une règle SSH ouverte à Internet est refusée.
-
-![Règle SSH refusée par Azure Policy](docs/policy-deny-ssh.png)
-
-Un budget de 20 € par mois envoie un e-mail à 50, 80 et 100 % de la dépense.
-
-![Alerte de budget à 50 %](docs/budget-alert.png)
-
-**À améliorer :** la règle SSH ne détecte pas encore les plages de ports
-(ex. `20-30`), et le groupe de ressources géré par AKS n'est pas couvert.
-
-### Supervision
-
-Les journaux d'AKS et les accès au Key Vault sont centralisés dans Log Analytics.
-Une alerte e-mail est prévue si le CPU ou la mémoire des nœuds dépasse 80 %, ou
-si un pod de l'application redémarre en boucle.
-
-![État des pods dans Log Analytics](docs/monitoring-pods.png)
-
-![Règles d'alerte activées](docs/monitoring-alertes.png)
+kubectl apply -f argocd/application.yaml
+```
