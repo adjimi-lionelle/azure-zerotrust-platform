@@ -15,7 +15,7 @@ spec:
     spec:
       containers:
         - name: frontend
-          image: acrztcuofro.azurecr.io/ibai-frontend:499f90c
+          image: acrztcuofro.azurecr.io/ibai-frontend:f844493
           ports:
             - containerPort: 80
           readinessProbe:

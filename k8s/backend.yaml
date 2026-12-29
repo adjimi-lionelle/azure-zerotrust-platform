@@ -33,7 +33,7 @@ spec:
         fsGroup: 33
       containers:
         - name: backend
-          image: acrztcuofro.azurecr.io/ibai-backend:499f90c
+          image: acrztcuofro.azurecr.io/ibai-backend:f844493
           ports:
             - containerPort: 80
           env:
