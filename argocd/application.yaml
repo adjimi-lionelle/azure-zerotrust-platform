@@ -12,3 +12,7 @@ spec:
   destination:
     server: https://kubernetes.default.svc
     namespace: ibai
+syncPolicy:
+    automated:
+      prune: false      # ne supprime rien tout seul
+      selfHeal: true    
