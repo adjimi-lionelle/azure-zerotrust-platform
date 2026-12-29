@@ -132,3 +132,5 @@ Une alerte e-mail est prévue si le CPU ou la mémoire des nœuds dépasse 80 %,
 si un pod de l'application redémarre en boucle.
 
 ![État des pods dans Log Analytics](docs/monitoring-pods.png)
+
+![Règles d'alerte activées](docs/monitoring-alertes.png)

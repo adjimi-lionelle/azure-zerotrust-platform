@@ -1,0 +1,26 @@
+# Argo CD allégé pour deux petits nœuds, sans exposition publique
+dex:
+  enabled: false            # pas de connexion SSO
+notifications:
+  enabled: false
+applicationSet:
+  replicas: 0               # inutile pour une seule application
+
+controller:
+  resources:
+    requests: { cpu: 50m, memory: 256Mi }
+    limits: { memory: 768Mi }
+repoServer:
+  resources:
+    requests: { cpu: 20m, memory: 128Mi }
+    limits: { memory: 512Mi }
+server:
+  service:
+    type: ClusterIP         # accès par port-forward uniquement
+  resources:
+    requests: { cpu: 20m, memory: 128Mi }
+    limits: { memory: 256Mi }
+redis:
+  resources:
+    requests: { cpu: 10m, memory: 64Mi }
+    limits: { memory: 128Mi }
