@@ -37,8 +37,13 @@ resource "azurerm_kubernetes_cluster" "aks" {
     }
   }
   oidc_issuer_enabled       = true
-  local_account_disabled = true
+  local_account_disabled    = true
   workload_identity_enabled = true
+
+  oms_agent {
+    log_analytics_workspace_id      = azurerm_log_analytics_workspace.logs.id
+    msi_auth_for_monitoring_enabled = true
+  }
 
   key_vault_secrets_provider {
     secret_rotation_enabled  = true

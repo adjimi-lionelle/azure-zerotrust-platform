@@ -6,8 +6,8 @@ data "azuread_domains" "default" {
 locals {
   domain = data.azuread_domains.default.domains[0].domain_name
   team = {
-    dev   = { display = "Dev Ibai",       group = "grp-zt-dev" }
-    ops   = { display = "Ops Ibai",       group = "grp-zt-ops" }
+    dev   = { display = "Dev Ibai", group = "grp-zt-dev" }
+    ops   = { display = "Ops Ibai", group = "grp-zt-ops" }
     audit = { display = "Auditrice Ibai", group = "grp-zt-audit" }
   }
 }
@@ -15,8 +15,8 @@ locals {
 resource "random_password" "team" {
   for_each = local.team
 
-  length   = 20
-  special  = true
+  length  = 20
+  special = true
 }
 
 resource "azuread_user" "team" {
@@ -32,7 +32,7 @@ resource "azuread_group" "team" {
   display_name     = each.value.group
   security_enabled = true
 
-  members          = [azuread_user.team[each.key].object_id]
+  members = [azuread_user.team[each.key].object_id]
 }
 
 # --- Rôle personnalisé : exploiter les VM sans pouvoir les créer ni les supprimer

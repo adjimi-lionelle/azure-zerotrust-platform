@@ -48,14 +48,14 @@ resource "azurerm_policy_definition" "no_open_ssh" {
         { allOf = [
           { field = "type", equals = "Microsoft.Network/networkSecurityGroups" },
           { count = {
-              field = "${local.rule}[*]"
-              where = { allOf = [
-                { field = "${local.rule}[*].access", equals = "Allow" },
-                { field = "${local.rule}[*].direction", equals = "Inbound" },
-                { field = "${local.rule}[*].destinationPortRange", in = local.ssh_ports },
-                { field = "${local.rule}[*].sourceAddressPrefix", in = local.any_sources }
-              ] }
-            }, greater = 0 }
+            field = "${local.rule}[*]"
+            where = { allOf = [
+              { field = "${local.rule}[*].access", equals = "Allow" },
+              { field = "${local.rule}[*].direction", equals = "Inbound" },
+              { field = "${local.rule}[*].destinationPortRange", in = local.ssh_ports },
+              { field = "${local.rule}[*].sourceAddressPrefix", in = local.any_sources }
+            ] }
+          }, greater = 0 }
         ] }
       ]
     }

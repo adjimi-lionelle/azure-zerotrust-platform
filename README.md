@@ -124,3 +124,11 @@ Un budget de 20 € par mois envoie un e-mail à 50, 80 et 100 % de la dépense.
 
 **À améliorer :** la règle SSH ne détecte pas encore les plages de ports
 (ex. `20-30`), et le groupe de ressources géré par AKS n'est pas couvert.
+
+### Supervision
+
+Les journaux d'AKS et les accès au Key Vault sont centralisés dans Log Analytics.
+Une alerte e-mail est prévue si le CPU ou la mémoire des nœuds dépasse 80 %, ou
+si un pod de l'application redémarre en boucle.
+
+![État des pods dans Log Analytics](docs/monitoring-pods.png)
