@@ -73,3 +73,7 @@ variable "gateway_public_ip" {
   type        = string
   default     = "68.221.232.101"
 }
+
+variable "alert_email" {
+  type = string
+}

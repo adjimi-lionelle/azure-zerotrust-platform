@@ -7,6 +7,7 @@ crash.*.log
 
 # Valeurs personnelles (ID d'abonnement, IP…)
 *.tfvars
+tfplan
 *.tfvars.json
 !*.tfvars.example
 

@@ -106,3 +106,21 @@ terraform apply
 ```
 
 Après le déploiement de l'infrastructure, les composants Kubernetes et l'application sont déployés sur AKS à l'aide des manifestes Kubernetes et du pipeline CI/CD GitHub Actions.
+
+### Gouvernance
+
+Azure Policy bloque automatiquement les configurations à risque, même pour un
+compte Owner : ressources hors de la région choisie, IP publiques sur les
+machines et SSH ouvert à Internet. Les ressources sans tag `project` sont
+seulement signalées.
+
+Exemple : la création d'une règle SSH ouverte à Internet est refusée.
+
+![Règle SSH refusée par Azure Policy](docs/policy-deny-ssh.png)
+
+Un budget de 20 € par mois envoie un e-mail à 50, 80 et 100 % de la dépense.
+
+![Alerte de budget à 50 %](docs/budget-alert.png)
+
+**À améliorer :** la règle SSH ne détecte pas encore les plages de ports
+(ex. `20-30`), et le groupe de ressources géré par AKS n'est pas couvert.
